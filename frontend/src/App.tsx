@@ -1,4 +1,12 @@
 import { useEffect, useState } from 'react';
+import { HealthResponseSchema } from '@castro-pizzaria/contracts';
+import { AuthProvider } from './contexts/AuthContext';
+import { useAuth } from './contexts/useAuth';
+import { ChangePasswordPage } from './features/auth/ChangePasswordPage';
+import { LoginPage } from './features/auth/LoginPage';
+import { getRoleLabel } from './features/auth/roleLabels';
+import { useAppRoute } from './router/useAppRoute';
+import { ApiRequestError } from './services/authApi';
 
 type ConnectionState =
   | { kind: 'idle' }
@@ -6,11 +14,16 @@ type ConnectionState =
   | { kind: 'ok' }
   | { kind: 'error'; message: string };
 
-export function App() {
+function AppShell() {
+  const { status, principal, signOut } = useAuth();
+  const { route, navigate } = useAppRoute(status);
+
   const [online, setOnline] = useState<boolean>(() =>
     typeof navigator === 'undefined' ? true : navigator.onLine,
   );
   const [connection, setConnection] = useState<ConnectionState>({ kind: 'idle' });
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
 
   useEffect(() => {
     const handleOnline = () => setOnline(true);
@@ -31,6 +44,7 @@ export function App() {
     try {
       const response = await fetch('/health', {
         method: 'GET',
+        credentials: 'same-origin',
         cache: 'no-store',
         headers: { Accept: 'application/json' },
       });
@@ -41,15 +55,8 @@ export function App() {
       }
 
       const payload: unknown = await response.json();
-      if (
-        payload &&
-        typeof payload === 'object' &&
-        'data' in payload &&
-        payload.data &&
-        typeof payload.data === 'object' &&
-        'status' in payload.data &&
-        payload.data.status === 'ok'
-      ) {
+      const parsed = HealthResponseSchema.safeParse(payload);
+      if (parsed.success) {
         setConnection({ kind: 'ok' });
         return;
       }
@@ -57,6 +64,22 @@ export function App() {
       setConnection({ kind: 'error', message: 'Resposta inválida do servidor.' });
     } catch {
       setConnection({ kind: 'error', message: 'Sem conexão com o servidor.' });
+    }
+  }
+
+  async function handleSignOut(): Promise<void> {
+    setSigningOut(true);
+    setSignOutError(null);
+    try {
+      await signOut();
+    } catch (error) {
+      if (error instanceof ApiRequestError) {
+        setSignOutError(`${error.message} Tente sair novamente.`);
+      } else {
+        setSignOutError('Não foi possível encerrar a sessão. Tente novamente.');
+      }
+    } finally {
+      setSigningOut(false);
     }
   }
 
@@ -88,26 +111,107 @@ export function App() {
           </p>
         )}
 
-        <section className="card" aria-labelledby="connection-title">
-          <div className="card-header">
-            <h2 id="connection-title">Conexão com o servidor</h2>
-            <button
-              type="button"
-              className="button-primary"
-              onClick={() => void checkConnection()}
-              disabled={connection.kind === 'checking'}
-            >
-              {connection.kind === 'checking' ? 'Verificando...' : 'Verificar conexão'}
-            </button>
-          </div>
-          <p className="card-status" role="status" aria-live="polite">
-            {connection.kind === 'idle' && 'Aguardando verificação.'}
-            {connection.kind === 'checking' && 'Verificando servidor...'}
-            {connection.kind === 'ok' && 'Servidor conectado.'}
-            {connection.kind === 'error' && connection.message}
-          </p>
-        </section>
+        {status === 'loading' && (
+          <section className="card loading-card" role="status" aria-busy="true" aria-live="polite">
+            <p className="loading-text">Verificando sessão...</p>
+          </section>
+        )}
+
+        {status === 'unauthenticated' && <LoginPage online={online} />}
+
+        {status === 'authenticated' && principal && route === '/alterar-senha' && (
+          <ChangePasswordPage online={online} onBack={() => navigate('/')} />
+        )}
+
+        {status === 'authenticated' && principal && route === '/' && (
+          <>
+            <section className="card session-card" aria-labelledby="session-title">
+              <div className="session-header">
+                <div>
+                  <h2 id="session-title">Sessão autenticada</h2>
+                  <p className="session-user-name">{principal.user.name}</p>
+                </div>
+                <span className="role-badge">{getRoleLabel(principal.role)}</span>
+              </div>
+
+              <dl className="session-details">
+                <div className="session-detail-item">
+                  <dt>Usuário</dt>
+                  <dd>@{principal.user.username}</dd>
+                </div>
+                <div className="session-detail-item">
+                  <dt>E-mail</dt>
+                  <dd>{principal.user.email}</dd>
+                </div>
+                <div className="session-detail-item">
+                  <dt>Estabelecimento</dt>
+                  <dd>
+                    {principal.establishment.name}{' '}
+                    <span className="session-slug">({principal.establishment.slug})</span>
+                  </dd>
+                </div>
+                <div className="session-detail-item">
+                  <dt>Perfil</dt>
+                  <dd>{getRoleLabel(principal.role)}</dd>
+                </div>
+              </dl>
+
+              {signOutError && (
+                <p className="alert-banner alert-error" role="alert">
+                  {signOutError}
+                </p>
+              )}
+
+              <div className="session-actions">
+                <button
+                  type="button"
+                  className="button-secondary"
+                  onClick={() => navigate('/alterar-senha')}
+                  disabled={signingOut}
+                >
+                  Alterar senha
+                </button>
+                <button
+                  type="button"
+                  className="button-primary"
+                  onClick={() => void handleSignOut()}
+                  disabled={signingOut}
+                >
+                  {signingOut ? 'Saindo...' : 'Sair'}
+                </button>
+              </div>
+            </section>
+
+            <section className="card" aria-labelledby="connection-title">
+              <div className="card-header">
+                <h2 id="connection-title">Conexão com o servidor</h2>
+                <button
+                  type="button"
+                  className="button-primary"
+                  onClick={() => void checkConnection()}
+                  disabled={connection.kind === 'checking'}
+                >
+                  {connection.kind === 'checking' ? 'Verificando...' : 'Verificar conexão'}
+                </button>
+              </div>
+              <p className="card-status" role="status" aria-live="polite">
+                {connection.kind === 'idle' && 'Aguardando verificação.'}
+                {connection.kind === 'checking' && 'Verificando servidor...'}
+                {connection.kind === 'ok' && 'Servidor conectado.'}
+                {connection.kind === 'error' && connection.message}
+              </p>
+            </section>
+          </>
+        )}
       </main>
     </div>
+  );
+}
+
+export function App() {
+  return (
+    <AuthProvider>
+      <AppShell />
+    </AuthProvider>
   );
 }
