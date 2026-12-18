@@ -12,6 +12,7 @@
     "build": "pnpm -r --if-present build",
     "lint": "eslint .",
     "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test",
     "start": "pnpm --filter @castro-pizzaria/backend start"
   },
   "devDependencies": {

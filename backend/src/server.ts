@@ -1,8 +1,13 @@
 import { createApp } from './app.js';
 import { parseServerConfig } from './config/env.js';
+import { createPrismaClient } from './infrastructure/database/prisma.js';
+import { createAuthService } from './infrastructure/iam/service.js';
+import { InMemoryLoginRateLimiter } from './infrastructure/iam/rate-limiter.js';
 
 const config = parseServerConfig();
-const app = createApp();
+const prisma = createPrismaClient(config.databaseUrl);
+const authService = createAuthService({ prisma, jwtSecret: config.jwtAccessSecret, rateLimiter: new InMemoryLoginRateLimiter() });
+const app = createApp({ authService, allowedOrigins: config.allowedOrigins, csrfSecret: config.csrfSecret, cookieSecure: config.cookieSecure, requireExplicitOrigin: config.nodeEnv === 'production' });
 
 const server = app.listen(config.port, config.host, () => {
   console.info(`API Castro Pizzaria em execução em http://${config.host}:${config.port}`);
@@ -11,7 +16,7 @@ const server = app.listen(config.port, config.host, () => {
 function shutdown(signal: string): void {
   console.info(`Encerrando API Castro Pizzaria (${signal})...`);
   server.close(() => {
-    process.exit(0);
+    void prisma.$disconnect().then(() => process.exit(0), () => process.exit(1));
   });
 }
 
