@@ -1,0 +1,52 @@
+# Dependências e saídas de build
+node_modules/
+.pnpm-store/
+dist/
+dist-ssr/
+build/
+coverage/
+.turbo/
+.vite/
+*.tsbuildinfo
+
+# Segredos e credenciais locais
+.env
+.env.*
+*.env
+!.env.example
+!**/.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+secrets.json
+.aws/
+.ssh/
+.gnupg/
+.codex/auth.json
+.codex/auth.lock
+.codex/sessions/
+.codex/tmp/
+.codex/logs/
+.codex/*.sqlite*
+.codex/*.local.toml
+.claude/*.local.*
+.claude/worktrees/
+.claude/sessions/
+
+# Estado local de ferramentas e IDEs
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Terraform e arquivos temporários
+*.tfstate
+*.tfstate.*
+*.log
+*.local
+*.tmp
+*.swp
+Thumbs.db
+Desktop.ini
+.DS_Store
