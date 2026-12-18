@@ -1,0 +1,41 @@
+name: Guardião de Branches
+
+on:
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - edited
+
+permissions: {}
+
+jobs:
+  branch-guard:
+    name: branch-guard
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validar fluxo de branches entre develop e main
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          CURRENT_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          if [ "$BASE_REF" = "main" ]; then
+            if [ "$HEAD_REF" != "develop" ] || [ "$HEAD_REPO" != "$CURRENT_REPO" ]; then
+              echo "::error::Somente a branch develop pode ser mesclada em main."
+              exit 1
+            fi
+          fi
+
+          if [ "$HEAD_REF" = "develop" ] && [ "$HEAD_REPO" = "$CURRENT_REPO" ]; then
+            if [ "$BASE_REF" != "main" ]; then
+              echo "::error::A branch develop só pode abrir PR/merge tendo main como destino."
+              exit 1
+            fi
+          fi
+
+          echo "Fluxo de branch permitido: ${HEAD_REF} -> ${BASE_REF}"
