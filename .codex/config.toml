@@ -1,0 +1,35 @@
+model = "gpt-6.3-astra"
+default_permissions = "project"
+approval_policy = "on-request"
+
+[agents]
+max_threads = 3
+max_depth = 1
+
+[permissions.project]
+extends = ":workspace"
+
+[permissions.project.filesystem]
+glob_scan_max_depth = 16
+"~/.aws" = "deny"
+"~/.ssh" = "deny"
+"~/.gnupg" = "deny"
+
+[permissions.project.filesystem.":workspace_roots"]
+".codex" = "read"
+".agents" = "read"
+".claude" = "read"
+"**/.env" = "deny"
+"**/.env.*" = "deny"
+"**/*.env" = "deny"
+"**/*.pem" = "deny"
+"**/*.key" = "deny"
+"**/*.p12" = "deny"
+"**/*.pfx" = "deny"
+"**/credentials.json" = "deny"
+"**/secrets.json" = "deny"
+"**/*.tfstate" = "deny"
+"**/*.tfstate.*" = "deny"
+"**/.aws" = "deny"
+"**/.ssh" = "deny"
+"**/.gnupg" = "deny"

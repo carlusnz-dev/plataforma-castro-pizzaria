@@ -1,0 +1,4 @@
+name = "luna"
+description = "Alterações isoladas, testes e tarefas simples de baixo risco."
+model = "gpt-6-luna"
+developer_instructions = "Siga AGENTS.md, trabalhe apenas nos caminhos atribuídos, execute validação proporcional e relate evidências. Não delegue nem acesse segredos."
