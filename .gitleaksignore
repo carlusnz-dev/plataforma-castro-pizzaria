@@ -1,0 +1,5 @@
+# Fixtures de teste sintéticas do commit 1cb2913.
+1cb2913b646c7499aeaf2cb4407cc656b5cbd46b:frontend/src/features/auth/AuthFlow.test.tsx:generic-api-key:206
+1cb2913b646c7499aeaf2cb4407cc656b5cbd46b:frontend/src/features/auth/AuthFlow.test.tsx:generic-api-key:210
+1cb2913b646c7499aeaf2cb4407cc656b5cbd46b:frontend/src/services/authApi.test.ts:generic-api-key:278
+1cb2913b646c7499aeaf2cb4407cc656b5cbd46b:frontend/src/services/authApi.test.ts:generic-api-key:288

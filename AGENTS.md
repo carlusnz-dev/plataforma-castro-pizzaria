@@ -10,9 +10,9 @@
 ## Arquitetura e produto
 - Prefira monólito modular, DDD pragmático e portas/adaptadores. Evite abstrações especulativas e mantenha regras de negócio independentes de Express, Prisma, AWS e transporte.
 - Respeite contratos públicos explícitos entre API, interface e pacotes compartilhados. Não exponha modelos de persistência como contratos públicos.
-- Preserve isolamento por tenant/organização em toda leitura e escrita. Não há contexto autenticado ou isolamento de produção implementados nesta fase.
+- Preserve isolamento por tenant/organização em toda leitura e escrita. Autenticação própria está implementada; isolamento de produção não foi validado.
 - Valores financeiros autoritativos (pedidos e caixa operacional) usam centavos e frações exatas; não use ponto flutuante para dinheiro. A interface não é autoridade para cálculos.
-- PostgreSQL é a fonte de verdade futura, com Prisma como adaptador de persistência (não instalado nesta fase). AWS IAM atende infraestrutura futura; identidade e autorização SaaS serão próprias na aplicação.
+- PostgreSQL é a fonte de verdade, com Prisma como adaptador de persistência já implementado. Identidade e autorização SaaS próprias estão implementadas na aplicação; AWS IAM atende infraestrutura futura.
 - Integrações externas (como WhatsApp e IA futuras) operam via adaptadores explícitos, sem alterar dados operacionais silenciosamente.
 
 ## Ferramentas e execução

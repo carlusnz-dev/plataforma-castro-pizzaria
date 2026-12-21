@@ -1,4 +1,4 @@
-name: Guardião de Branches
+name: Guardião de Branches e CI
 
 on:
   pull_request:
@@ -9,6 +9,14 @@ on:
       - edited
 
 permissions: {}
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '24'
+  PNPM_VERSION: '10.28.2'
 
 jobs:
   branch-guard:
@@ -39,3 +47,164 @@ jobs:
           fi
 
           echo "Fluxo de branch permitido: ${HEAD_REF} -> ${BASE_REF}"
+
+  lint:
+    name: lint
+    needs: branch-guard
+    if: github.base_ref == 'develop' || github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5.0.0
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v4.1.0
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v5.0.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Instalar dependências
+        run: pnpm install --frozen-lockfile
+
+      - name: Gerar Prisma Client
+        run: pnpm --filter @castro-pizzaria/backend prisma:generate
+
+      - name: Build
+        run: pnpm build
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+  test:
+    name: test
+    needs: branch-guard
+    if: github.base_ref == 'develop' || github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: castro_ci
+          POSTGRES_PASSWORD: castro_ci_sintetico
+          POSTGRES_DB: castro_pizzaria_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U castro_ci -d castro_pizzaria_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://castro_ci:castro_ci_sintetico@localhost:5432/castro_pizzaria_test
+    steps:
+      - uses: actions/checkout@v5.0.0
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v4.1.0
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v5.0.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Instalar dependências
+        run: pnpm install --frozen-lockfile
+
+      - name: Gerar Prisma Client
+        run: pnpm --filter @castro-pizzaria/backend prisma:generate
+
+      # Obrigatório antes dos testes: @castro-pizzaria/contracts é consumido a partir de dist.
+      - name: Build
+        run: pnpm build
+
+      - name: Aplicar migrations
+        run: pnpm --filter @castro-pizzaria/backend prisma:migrate:deploy
+
+      - name: Testes do backend
+        run: >-
+          pnpm --filter @castro-pizzaria/backend test
+          --reporter=default --reporter=json
+          --outputFile.json="$RUNNER_TEMP/vitest-backend.json"
+
+      - name: Testes do frontend
+        run: >-
+          pnpm --filter @castro-pizzaria/frontend test
+          --reporter=default --reporter=json
+          --outputFile.json="$RUNNER_TEMP/vitest-frontend.json"
+
+      - name: Verificar testes pulados e integração de autenticação
+        run: >-
+          node scripts/verify-test-report.mjs
+          --require backend/tests/auth-integration.test.ts
+          "$RUNNER_TEMP/vitest-backend.json"
+          "$RUNNER_TEMP/vitest-frontend.json"
+
+  docs:
+    name: docs
+    needs: branch-guard
+    if: github.base_ref == 'develop' || github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5.0.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5.0.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+
+      - name: Verificar links relativos e tamanho do AGENTS.md
+        run: node scripts/check-docs.mjs
+
+  secrets:
+    name: secrets
+    needs: branch-guard
+    if: github.base_ref == 'develop' || github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      GITLEAKS_VERSION: '8.28.0'
+    steps:
+      - uses: actions/checkout@v5.0.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Instalar gitleaks (versão fixada, checksum SHA256 verificado)
+        run: |
+          set -euo pipefail
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          checksums="gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          dir="$RUNNER_TEMP/gitleaks"
+          mkdir -p "$dir"
+          curl -fsSL --retry 3 -o "$dir/$archive" "$base/$archive"
+          curl -fsSL --retry 3 -o "$dir/$checksums" "$base/$checksums"
+          (cd "$dir" && grep -F " $archive" "$checksums" | sha256sum --check --strict -)
+          tar -xzf "$dir/$archive" -C "$dir" gitleaks
+          echo "$dir" >> "$GITHUB_PATH"
+
+      - name: Varredura de segredos
+        run: gitleaks git --redact --no-banner --verbose .
