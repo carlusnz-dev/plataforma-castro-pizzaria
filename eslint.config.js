@@ -12,10 +12,20 @@ export default defineConfig([
     '**/coverage/**',
     '**/.vite/**',
     'frontend/dev-dist/**',
+    'backend/src/generated/**',
   ]),
   {
     files: ['eslint.config.js'],
     extends: [js.configs.recommended],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: globals.node,
+    },
+  },
+  {
+    files: ['packages/*/src/**/*.ts'],
+    extends: [js.configs.recommended, tseslint.configs.recommended],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',
@@ -46,7 +56,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['frontend/vite.config.ts'],
+    files: ['frontend/vite.config.ts', 'frontend/vitest.config.ts'],
     extends: [js.configs.recommended, tseslint.configs.recommended],
     languageOptions: {
       ecmaVersion: 2023,

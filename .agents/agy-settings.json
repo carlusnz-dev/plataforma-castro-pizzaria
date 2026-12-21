@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "command(git status)",
+      "command(git diff)",
+      "command(git log)",
+      "command(pnpm typecheck)",
+      "command(pnpm lint)"
+    ],
+    "ask": [
+      "command(git commit)",
+      "command(git push)"
+    ]
+  }
+}

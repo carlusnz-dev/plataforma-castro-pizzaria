@@ -1,0 +1,4 @@
+import { expect, it } from 'vitest';
+import { parseServerConfig } from '../src/config/env.js';
+const env = { DATABASE_URL: 'postgresql://localhost/test', JWT_ACCESS_SECRET: 'x'.repeat(32), CSRF_SECRET: 'y'.repeat(32) };
+it('valida origens, segredos e cookies de produção', () => { expect(parseServerConfig(env).allowedOrigins).toEqual(['http://127.0.0.1:5173']); expect(() => parseServerConfig({ ...env, JWT_ACCESS_SECRET: 'short' })).toThrow(); expect(() => parseServerConfig({ ...env, NODE_ENV: 'production', APP_ORIGIN: 'http://example.com' })).toThrow(); expect(() => parseServerConfig({ ...env, NODE_ENV: 'production', APP_ORIGIN: 'https://example.com', COOKIE_SECURE: 'false' })).toThrow(); expect(parseServerConfig({ ...env, NODE_ENV: 'production', APP_ORIGIN: 'https://example.com' }).cookieSecure).toBe(true); expect(() => parseServerConfig({ ...env, APP_ORIGIN: 'https://example.com/path' })).toThrow(); });
