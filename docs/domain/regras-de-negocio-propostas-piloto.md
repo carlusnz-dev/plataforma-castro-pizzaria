@@ -10,8 +10,15 @@ O estabelecimento é a unidade de isolamento (tenant). O piloto opera em uma uni
 | Garçom | Consultar mesas e comandas do estabelecimento, abrir mesa, registrar pedidos e consultar seus estados. |
 | Caixa | Consultar mesas e comandas, cancelar pedidos inteiros com motivo e fechar comandas após conferência. |
 | Admin | Configurar mesas, editar e publicar o cardápio, alterar disponibilidade de itens e atribuir papéis a membros do estabelecimento. |
+| Owner | As mesmas operações administrativas do admin. |
 
-Se uma pessoa acumular funções, recebe os papéis correspondentes no mesmo estabelecimento. O papel de admin, sozinho, permite apenas as operações administrativas da tabela. O piloto prevê mesas previamente cadastradas e pode ensaiar o fluxo com itens de preço unitário fixo em reais, sem modificadores. O responsável precisa confirmar se esse recorte permite operar o salão e avaliar a necessidade de meia pizza, combos e adicionais. O caixa operacional confere a comanda e registra o encerramento do atendimento. Pagamento, troco, emissão fiscal, conciliação, abertura e fechamento de turno de caixa ficam fora do piloto.
+Decidido por Carlos em 2026-12-21:
+
+- Uma pessoa pode acumular papéis no mesmo estabelecimento. As permissões são a união deles ([ADR-0014](../adr/ADR-0014-accumulated-membership-roles.md)).
+- Owner tem as operações administrativas do admin. Sozinho, não abre mesa nem fecha comanda.
+- O cardápio do piloto não tem categorias.
+
+O papel de admin, sozinho, permite apenas as operações administrativas da tabela. O piloto prevê mesas previamente cadastradas e pode ensaiar o fluxo com itens de preço unitário fixo em reais, sem modificadores. O responsável precisa confirmar se esse recorte permite operar o salão e avaliar a necessidade de meia pizza, combos e adicionais. O caixa operacional confere a comanda e registra o encerramento do atendimento. Pagamento, troco, emissão fiscal, conciliação, abertura e fechamento de turno de caixa ficam fora do piloto.
 
 ## Estados e transições
 

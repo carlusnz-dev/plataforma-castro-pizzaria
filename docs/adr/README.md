@@ -16,5 +16,7 @@ ADRs registram decisões e limites. `Accepted` significa direção explicitament
 | [0010](ADR-0010-mcp.md) | Integração MCP (possibilidade futura) | Proposed |
 | [0011](ADR-0011-agent-governance.md) | Governança de agentes | Accepted |
 | [0012](ADR-0012-agent-runtime-permissions.md) | Permissões de runtime e sandbox para agentes | Accepted |
+| [0013](ADR-0013-operational-audit.md) | Auditoria operacional em tabela própria e na mesma transação | Accepted |
+| [0014](ADR-0014-accumulated-membership-roles.md) | Papéis acumulados por vínculo | Accepted |
 
 Registro de 2026-12-18. A aprovação das direções principais não transforma escolhas herdadas ou pendências em decisões fechadas.

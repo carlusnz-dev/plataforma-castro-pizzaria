@@ -152,6 +152,9 @@ jobs:
         run: >-
           node scripts/verify-test-report.mjs
           --require backend/tests/auth-integration.test.ts
+          --require backend/tests/operational-audit-integration.test.ts
+          --require backend/tests/membership-migration-integration.test.ts
+          --require backend/tests/seed-iam-integration.test.ts
           "$RUNNER_TEMP/vitest-backend.json"
           "$RUNNER_TEMP/vitest-frontend.json"
 

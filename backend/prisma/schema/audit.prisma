@@ -1,0 +1,33 @@
+enum OperationalAuditAction {
+  MENU_PUBLISHED
+  MENU_UNPUBLISHED
+  MENU_ITEM_CREATED
+  MENU_ITEM_UPDATED
+  TABLE_CREATED
+  TABLE_UPDATED
+  TAB_OPENED
+  TAB_CLOSED
+}
+
+enum OperationalAuditTarget {
+  MENU
+  MENU_ITEM
+  TABLE
+  TAB
+}
+
+model OperationalAuditEvent {
+  id              String                 @id @default(uuid()) @db.Uuid
+  establishmentId String                 @db.Uuid
+  actorUserId     String                 @db.Uuid
+  action          OperationalAuditAction
+  targetType      OperationalAuditTarget
+  targetId        String                 @db.Uuid
+  changes         Json
+  reason          String?
+  createdAt       DateTime               @default(dbgenerated("transaction_timestamp()")) @db.Timestamptz(3)
+  actor           Membership             @relation(fields: [actorUserId, establishmentId], references: [userId, establishmentId], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([establishmentId, createdAt])
+  @@index([establishmentId, targetType, targetId])
+}

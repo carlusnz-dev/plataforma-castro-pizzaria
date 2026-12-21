@@ -5,7 +5,10 @@ import { useAuth } from './contexts/useAuth';
 import { ChangePasswordPage } from './features/auth/ChangePasswordPage';
 import { LoginPage } from './features/auth/LoginPage';
 import { getRoleLabel } from './features/auth/roleLabels';
-import { useAppRoute } from './router/useAppRoute';
+import { moduleRoutes, useAppRoute, usePathname } from './router/useAppRoute';
+import { getPublicMenuSlug } from './features/menu/routes';
+import { PublicMenuPage } from './features/menu/PublicMenuPage';
+import { canAccessRoute, visibleNavigation } from './router/moduleRoutes';
 import { ApiRequestError } from './services/authApi';
 
 type ConnectionState =
@@ -16,7 +19,12 @@ type ConnectionState =
 
 function AppShell() {
   const { status, principal, signOut } = useAuth();
-  const { route, navigate } = useAppRoute(status);
+  const { route, navigate } = useAppRoute(status, principal?.roles ?? []);
+
+  const moduleRoute = moduleRoutes.find(item => item.path === route);
+  const allowedModule = moduleRoute && principal && canAccessRoute(moduleRoute, principal.roles);
+  const ModulePage = moduleRoute?.component;
+  const navigation = visibleNavigation(moduleRoutes, principal?.roles ?? []);
 
   const [online, setOnline] = useState<boolean>(() =>
     typeof navigator === 'undefined' ? true : navigator.onLine,
@@ -104,6 +112,14 @@ function AppShell() {
         </div>
       </header>
 
+      {status === 'authenticated' && principal && navigation.length > 0 && (
+        <nav className="module-nav" aria-label="Módulos">
+          <button type="button" aria-current={route === '/' ? 'page' : undefined} onClick={() => navigate('/')}>Início</button>
+          {navigation.map(item => (
+            <button key={item.path} type="button" aria-current={route === item.path ? 'page' : undefined} onClick={() => navigate(item.path)}>{item.label}</button>
+          ))}
+        </nav>
+      )}
       <main className="main">
         {!online && (
           <p className="offline-banner" role="alert">
@@ -119,6 +135,8 @@ function AppShell() {
 
         {status === 'unauthenticated' && <LoginPage online={online} />}
 
+        {status === 'authenticated' && principal && moduleRoute && (allowedModule && ModulePage ? <ModulePage online={online} navigate={navigate} /> : <p>Acesso negado.</p>)}
+
         {status === 'authenticated' && principal && route === '/alterar-senha' && (
           <ChangePasswordPage online={online} onBack={() => navigate('/')} />
         )}
@@ -131,7 +149,7 @@ function AppShell() {
                   <h2 id="session-title">Sessão autenticada</h2>
                   <p className="session-user-name">{principal.user.name}</p>
                 </div>
-                <span className="role-badge">{getRoleLabel(principal.role)}</span>
+                <span className="role-badge">{principal.roles.map(getRoleLabel).join(', ')}</span>
               </div>
 
               <dl className="session-details">
@@ -152,7 +170,7 @@ function AppShell() {
                 </div>
                 <div className="session-detail-item">
                   <dt>Perfil</dt>
-                  <dd>{getRoleLabel(principal.role)}</dd>
+                  <dd>{principal.roles.map(getRoleLabel).join(', ')}</dd>
                 </div>
               </dl>
 
@@ -209,6 +227,10 @@ function AppShell() {
 }
 
 export function App() {
+  const pathname = usePathname();
+  const slug = getPublicMenuSlug(pathname);
+  if (slug === null) return <main><p>Cardápio indisponível.</p></main>;
+  if (slug !== undefined) return <PublicMenuPage slug={slug} />;
   return (
     <AuthProvider>
       <AppShell />

@@ -1,3 +1,4 @@
+import { createAuthenticatedFetch } from './httpClient';
 import {
   ApiErrorResponseSchema,
   AuthMeResponseSchema,
@@ -233,66 +234,13 @@ export async function refreshSession(): Promise<AuthSessionData> {
   return pending;
 }
 
-function buildAuthorizedHeaders(init: RequestInit, token: string): Headers {
-  const headers = new Headers(init.headers);
-  if (!headers.has('Accept')) {
-    headers.set('Accept', 'application/json');
-  }
-  if (
-    init.body != null &&
-    !headers.has('Content-Type') &&
-    !(typeof FormData !== 'undefined' && init.body instanceof FormData)
-  ) {
-    headers.set('Content-Type', 'application/json');
-  }
-  headers.set('Authorization', `Bearer ${token}`);
-  return headers;
-}
-
-export async function authorizedFetch(
-  input: RequestInfo | URL,
-  init: RequestInit = {},
-): Promise<Response> {
-  if (!accessTokenInMemory || isAccessTokenExpiringSoon()) {
-    await refreshSession();
-  }
-
-  const tokenUsed = accessTokenInMemory;
-  if (!tokenUsed) {
-    throw new ApiRequestError('UNAUTHENTICATED', 'Sessão não autenticada.', 401);
-  }
-
-  const firstResponse = await fetch(input, {
-    ...init,
-    headers: buildAuthorizedHeaders(init, tokenUsed),
-    credentials: 'same-origin',
-    cache: 'no-store',
-  });
-
-  if (firstResponse.status !== 401) {
-    return firstResponse;
-  }
-
-  let nextToken: string;
-  if (accessTokenInMemory && accessTokenInMemory !== tokenUsed && !isAccessTokenExpiringSoon()) {
-    nextToken = accessTokenInMemory;
-  } else {
-    try {
-      const refreshed = await refreshSession();
-      nextToken = refreshed.accessToken;
-    } catch {
-      broadcastAuthEvent('logout', { notifyLocal: true });
-      return firstResponse;
-    }
-  }
-
-  return fetch(input, {
-    ...init,
-    headers: buildAuthorizedHeaders(init, nextToken),
-    credentials: 'same-origin',
-    cache: 'no-store',
-  });
-}
+export const authorizedFetch = createAuthenticatedFetch({
+  getToken: () => accessTokenInMemory,
+  isExpiring: isAccessTokenExpiringSoon,
+  refresh: refreshSession,
+  onRefreshFailure: () => broadcastAuthEvent('logout', { notifyLocal: true }),
+  unauthenticated: () => new ApiRequestError('UNAUTHENTICATED', 'Sessão não autenticada.', 401),
+});
 
 export async function login(input: LoginRequest): Promise<AuthSessionData> {
   const validated = LoginRequestSchema.parse(input);
