@@ -14,6 +14,8 @@ glob_scan_max_depth = 16
 "~/.aws" = "deny"
 "~/.ssh" = "deny"
 "~/.gnupg" = "deny"
+# Libera escrita apenas no lock do engine store do pnpm global (troca para a versão fixada); não libera o PNPM_HOME nem os stores de pacotes.
+"~/.local/share/pnpm/package-manager-store" = "write"
 
 [permissions.project.filesystem.":workspace_roots"]
 ".codex" = "read"

@@ -15,5 +15,6 @@ ADRs registram decisões e limites. `Accepted` significa direção explicitament
 | [0009](ADR-0009-iam-organization-isolation.md) | IAM AWS, identidade SaaS própria e isolamento por organização | Accepted |
 | [0010](ADR-0010-mcp.md) | Integração MCP (possibilidade futura) | Proposed |
 | [0011](ADR-0011-agent-governance.md) | Governança de agentes | Accepted |
+| [0012](ADR-0012-agent-runtime-permissions.md) | Permissões de runtime e sandbox para agentes | Accepted |
 
 Registro de 2026-12-18. A aprovação das direções principais não transforma escolhas herdadas ou pendências em decisões fechadas.
