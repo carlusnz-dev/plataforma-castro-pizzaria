@@ -4,25 +4,34 @@ Plataforma SaaS multi-tenant para gastronomia. O piloto prevê **cardápio públ
 
 ## Escopo entregue nesta fase
 
-- `/health` mínimo na API, página inicial PWA e governança documental.
-- Propostas de regras de negócio documentadas apenas em [docs/domain/](docs/domain/README.md).
-- Backend atual restrito à API Express/Zod mínima.
+- Backend Express/Zod com PostgreSQL, Prisma e autenticação própria (identidade e autorização SaaS na aplicação). Isolamento de produção ainda não validado.
+- Interface web React/Vite/PWA e governança documental.
+- Regras de negócio documentadas em [docs/domain/](docs/domain/README.md).
 
 ## Stack e escopo técnico
 
-- **Stack atual:** Node.js 24, pnpm 10.28.2, TypeScript, Express, Zod, React, Vite, PWA e ESLint.
-- **Direção futura (não instalada/provisionada nesta fase):** PostgreSQL, Prisma, identidade e autorização SaaS próprias, e infraestrutura AWS (com IAM AWS para infraestrutura).
+- **Stack atual:** Node.js 24, pnpm 10.28.2, TypeScript, Express, Zod, PostgreSQL, Prisma, autenticação própria, React, Vite, PWA e ESLint.
+- **Direção futura (não provisionada nesta fase):** infraestrutura AWS (com IAM AWS para infraestrutura).
 
 ## Desenvolvimento
 
+Ordem obrigatória de preparação e execução:
+
 ```sh
 pnpm install
-pnpm dev
+pnpm --filter @castro-pizzaria/backend prisma:generate
+pnpm build
+pnpm test
 ```
 
-- **Configuração opcional:** `.env.example` define `HOST` e `PORT` padrão.
-- **API local:** `http://127.0.0.1:3000` (`/health`).
-- **Interface web (dev):** `http://127.0.0.1:5173` (proxy encaminha `/health` e `/api`).
+> `contracts` é consumido a partir de `dist`, portanto `pnpm build` precisa rodar antes de `pnpm test`.
+
+- **Configuração de ambiente:** o arquivo de exemplo existente fica em `backend/` (não na raiz).
+  - `.env` da raiz: `CASTRO_DB_USER`, `CASTRO_DB_PASSWORD`, `CASTRO_DB_NAME`, `CASTRO_DB_PORT` (padrão `5432`).
+  - `backend/.env`: `DATABASE_URL` (coerente com `CASTRO_DB_PORT`), `JWT_ACCESS_SECRET`, `CSRF_SECRET` (32+ bytes) e `APP_ORIGIN` em produção.
+- **Comandos Prisma e seed:** `db:seed` e comandos Prisma **não** carregam `backend/.env`; exporte as variáveis no shell antes de executá-los. O seed cria dois estabelecimentos (o segundo fictício: `estabelecimento-demo-2` / `admin.demo2`, com a mesma senha do seed).
+- **Testes de integração (`backend/tests/auth-integration.test.ts`):** só são pulados quando `DATABASE_URL` está ausente ou vazia; com URL inválida (não local ou banco que não termina em `test`) a suíte dá erro, e sem migrations aplicadas ela falha.
+- **Desenvolvimento local:** `pnpm dev` sobe a API em `http://127.0.0.1:3000` (`/health`) e a interface web em `http://127.0.0.1:5173` (proxy encaminha `/health` e `/api`).
 - **API compilada:** `pnpm start`.
 - **Preview da interface (porta `4173`, requer `pnpm build`):** `pnpm --filter @castro-pizzaria/frontend preview`.
 
@@ -33,8 +42,8 @@ Em produção, interface e API compartilham a mesma origem sob HTTPS. A PWA supo
 ## Organização e arquitetura
 
 - `frontend/`: interface web React/Vite/PWA.
-- `backend/`: API Express/Zod mínima.
-- `packages/`: orientação de uso para futuros pacotes compartilhados, sem módulos vazios nesta fase.
+- `backend/`: API Express/Zod com Prisma/PostgreSQL e autenticação.
+- `packages/contracts`: pacote compartilhado (`@castro-pizzaria/contracts`).
 - `infrastructure/`: orientação de uso para futura infraestrutura como código, sem módulos vazios ou recursos provisionados.
 - `docs/`: arquitetura, ADRs, domínio, integrações futuras, runbooks, templates e governança de IA.
 
