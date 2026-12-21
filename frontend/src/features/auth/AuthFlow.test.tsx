@@ -4,6 +4,21 @@ import userEvent from '@testing-library/user-event';
 import type { AuthPrincipalDto } from '@castro-pizzaria/contracts';
 import { App } from '../../App';
 import { clearInMemorySession, getInMemoryAccessToken } from '../../services/authApi';
+import type { ModuleRoute } from '../../router/moduleRoutes';
+
+// Rotas sintéticas: estes testes não dependem de quais módulos reais estão prontos.
+vi.mock(import('../menu/routes'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  menuRoutes: [
+    { path: '/modulo-em-preparo', label: 'Em preparo', roles: ['OWNER'], ready: false, component: () => <p>Módulo em preparo</p> },
+  ] satisfies ModuleRoute[],
+}));
+vi.mock(import('../tables/routes'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  tablesRoutes: [
+    { path: '/modulo-restrito', label: 'Restrito', roles: ['WAITER'], ready: false, component: () => <p>Módulo restrito</p> },
+  ] satisfies ModuleRoute[],
+}));
 
 const SAMPLE_PRINCIPAL: AuthPrincipalDto = {
   user: {
@@ -17,7 +32,7 @@ const SAMPLE_PRINCIPAL: AuthPrincipalDto = {
     name: 'Castro Pizzaria Centro',
     slug: 'castro-centro',
   },
-  role: 'OWNER',
+  roles: ['OWNER'],
   sessionId: '33333333-3333-4333-8333-333333333333',
   sessionExpiresAt: '2026-12-31T23:59:59.000Z',
 };
@@ -52,6 +67,60 @@ describe('Fluxos de autenticação e proteção de rotas', () => {
     clearAllCookies();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  it('abre cardápio público sem consultar sessão ou redirecionar', async () => {
+    window.history.replaceState(null, '', '/c/loja');
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => { void input; return jsonResponse({ error: { code: 'NOT_FOUND', message: 'Indisponível' } }, 404); });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<App />);
+    await waitFor(() => expect(window.location.pathname).toBe('/c/loja'));
+    for (const [input] of fetchMock.mock.calls) {
+      const url = input instanceof Request ? input.url : String(input);
+      expect(new URL(url, window.location.origin).pathname.startsWith('/api/auth/')).toBe(false);
+    }
+  });
+
+  it('redireciona rota operacional sem sessão ao login', async () => {
+    window.history.replaceState(null, '', '/modulo-restrito');
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ error: { code: 'UNAUTHENTICATED', message: 'Sessão ausente.' } }, 401)));
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
+    await waitFor(() => expect(window.location.pathname).toBe('/login'));
+  });
+
+  it('exibe todos os papéis de um usuário com funções acumuladas', async () => {
+    const principal: AuthPrincipalDto = { ...SAMPLE_PRINCIPAL, roles: ['WAITER', 'CASHIER'] };
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === '/api/auth/refresh') return jsonResponse({ data: { accessToken: crypto.randomUUID(), accessTokenExpiresAt: futureIsoDate(), principal } });
+      throw new Error('Rota inesperada');
+    }));
+    render(<App />);
+    expect(await screen.findAllByText('Garçom, Caixa')).toHaveLength(2);
+  });
+
+  it('volta ao início quando o módulo autorizado ainda não está pronto', async () => {
+    window.history.replaceState(null, '', '/modulo-em-preparo');
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === '/api/auth/refresh') return jsonResponse({ data: { accessToken: crypto.randomUUID(), accessTokenExpiresAt: futureIsoDate(), principal: SAMPLE_PRINCIPAL } });
+      throw new Error('Rota inesperada');
+    }));
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Sessão autenticada' })).toBeInTheDocument();
+    await waitFor(() => expect(window.location.pathname).toBe('/'));
+    expect(screen.queryByText('Módulo em preparo')).not.toBeInTheDocument();
+  });
+
+  it('nega módulo interno quando os papéis não autorizam', async () => {
+    window.history.replaceState(null, '', '/modulo-restrito');
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === '/api/auth/refresh') return jsonResponse({ data: { accessToken: crypto.randomUUID(), accessTokenExpiresAt: futureIsoDate(), principal: SAMPLE_PRINCIPAL } });
+      throw new Error('Rota inesperada');
+    }));
+    render(<App />);
+    expect(await screen.findByText('Acesso negado.')).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/modulo-restrito');
+    expect(screen.queryByText('Módulo restrito')).not.toBeInTheDocument();
   });
 
   it('redireciona acesso a / e /alterar-senha sem sessão para /login', async () => {

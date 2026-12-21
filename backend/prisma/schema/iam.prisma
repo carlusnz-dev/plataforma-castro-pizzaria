@@ -51,11 +51,12 @@ model Membership {
   id              String        @id @default(uuid()) @db.Uuid
   userId          String        @db.Uuid
   establishmentId String        @db.Uuid
-  role            MembershipRole
   isActive        Boolean       @default(true)
   createdAt       DateTime      @default(now()) @db.Timestamptz(3)
   user            User          @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   establishment   Establishment @relation(fields: [establishmentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  roles           MembershipRoleAssignment[]
+  operationalEvents OperationalAuditEvent[]
   sessions        Session[]
 
   @@unique([userId, establishmentId])
@@ -106,4 +107,14 @@ model AuthEvent {
   @@index([userId, createdAt])
   @@index([sessionId, createdAt])
   @@index([createdAt])
+}
+
+model MembershipRoleAssignment {
+  id           String         @id @default(uuid()) @db.Uuid
+  membershipId String         @db.Uuid
+  role         MembershipRole
+  createdAt    DateTime       @default(now()) @db.Timestamptz(3)
+  membership   Membership     @relation(fields: [membershipId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([membershipId, role])
 }

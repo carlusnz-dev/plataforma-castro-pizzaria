@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import type { AuthStatus } from '../contexts/useAuth';
+import type { MembershipRole } from '@castro-pizzaria/contracts';
+import { canAccessRoute } from './moduleRoutes';
+import { menuRoutes } from '../features/menu/routes';
+import { tablesRoutes } from '../features/tables/routes';
 
-export type AppRoute = '/' | '/login' | '/alterar-senha';
+export const moduleRoutes = [...menuRoutes, ...tablesRoutes];
+
+export type AppRoute = string;
 
 const routeListeners = new Set<() => void>();
 
@@ -55,11 +61,13 @@ function updateBrowserPath(path: AppRoute, replace: boolean): void {
   emitRouteChange();
 }
 
-function resolveRoute(pathname: string, authStatus: AuthStatus): AppRoute {
+function resolveRoute(pathname: string, authStatus: AuthStatus, roles: readonly MembershipRole[]): AppRoute {
   if (authStatus === 'unauthenticated') {
     return '/login';
   }
   if (authStatus === 'authenticated') {
+    const module = moduleRoutes.find(item => item.path === pathname);
+    if (module) return canAccessRoute(module, roles) && !module.ready ? '/' : pathname;
     if (pathname === '/alterar-senha') {
       return '/alterar-senha';
     }
@@ -71,12 +79,16 @@ function resolveRoute(pathname: string, authStatus: AuthStatus): AppRoute {
   return '/';
 }
 
-export function useAppRoute(authStatus: AuthStatus): {
+export function usePathname(): string {
+  return useSyncExternalStore(subscribePathname, getPathnameSnapshot, () => '/');
+}
+
+export function useAppRoute(authStatus: AuthStatus, roles: readonly MembershipRole[]): {
   route: AppRoute;
   navigate: (path: AppRoute, options?: { replace?: boolean }) => void;
 } {
-  const pathname = useSyncExternalStore(subscribePathname, getPathnameSnapshot, () => '/');
-  const route = resolveRoute(pathname, authStatus);
+  const pathname = usePathname();
+  const route = resolveRoute(pathname, authStatus, roles);
 
   useEffect(() => {
     if (authStatus === 'loading') {

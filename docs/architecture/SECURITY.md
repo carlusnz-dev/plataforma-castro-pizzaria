@@ -33,7 +33,24 @@ A autenticação é gerenciada exclusivamente pela API (`/api/auth/*`), sem dele
 
 ## Isolamento por estabelecimento no servidor
 
-O isolamento multi-tenant é imposto no servidor pelos middlewares `requireAuth`, `requireRoles`, `requireEstablishmentAccess` e pela operação `revokeSession`. O servidor deriva o estabelecimento e o papel diretamente da sessão autenticada e do vínculo persistido no banco, sem confiar em identificador de tenant enviado arbitrariamente pelo cliente.
+O isolamento multi-tenant é imposto no servidor pelos middlewares `requireAuth`, `requireRoles`, `requireEstablishmentAccess` e pela operação `revokeSession`. O servidor deriva o estabelecimento e os papéis diretamente da sessão autenticada e do vínculo persistido no banco, sem confiar em identificador de tenant enviado arbitrariamente pelo cliente.
+
+## Papéis por vínculo
+
+Um vínculo pode ter vários papéis ([ADR-0014](../adr/ADR-0014-accumulated-membership-roles.md)).
+
+- As permissões são a união dos papéis. `requireRoles` aceita o acesso se ao menos um papel do vínculo estiver na lista exigida.
+- Os papéis são lidos do banco a cada requisição autenticada.
+- Vínculo sem papel não acessa nada: o login é recusado e a sessão existente deixa de valer.
+- `OWNER` e `ADMIN` podem revogar sessões de outros usuários no mesmo estabelecimento, pela operação `revokeSession` (ainda sem endpoint).
+- A matriz operacional está em `backend/src/dominio/operational/policy.ts`. `OWNER`, sozinho, não abre mesa nem fecha comanda. `KITCHEN` não acessa cardápio nem mesas.
+- Ainda não há tela ou API para atribuir papéis.
+
+A navegação da interface também filtra por papéis. Ela não substitui a autorização no servidor.
+
+## Auditoria operacional
+
+`OperationalAuditEvent` é separada de `AuthEvent` e gravada na mesma transação da mudança ([ADR-0013](../adr/ADR-0013-operational-audit.md)). A aplicação só insere, mas o banco não impede `UPDATE` ou `DELETE`. Não há endpoint de consulta. Nenhum módulo grava eventos ainda. Retenção e quem pode consultar seguem pendentes.
 
 ## Segurança no PWA
 
